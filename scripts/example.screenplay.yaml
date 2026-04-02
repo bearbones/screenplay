@@ -1,0 +1,71 @@
+title: "The Coffee Shop"
+
+characters:
+  alice:
+    display_name: Alice Chen
+    personality: "Anxious grad student, talks fast, uses too many qualifiers"
+  bob:
+    display_name: Bob Park
+    personality: "Laconic barista, dry humor, never uses exclamation marks"
+
+scenes:
+  - name: morning_rush
+    mode: scripted
+    channel: "#coffee-shop"
+    beats:
+      - character: alice
+        at: "0:00"
+        typing: 1.5
+        text: "Hey, can I get a large oat latte? Actually, medium. No, large."
+
+      - character: bob
+        after: "2s"
+        typing: 0.8
+        text: "sure"
+        label: bob_sure
+
+      - character: alice
+        after: "0.5s"
+        react: "heart"
+        target: bob_sure
+
+      - character: bob
+        after: "3s"
+        typing: 1.2
+        text: "that'll be six fifty"
+        label: bob_price
+
+      - character: alice
+        after: "1s"
+        typing: 2.0
+        text: "Oh wait, can you actually make it a cortado instead? Sorry, I keep going back and forth"
+
+      - character: bob
+        after: "2s"
+        typing: 0.5
+        text: "same price"
+
+      - character: alice
+        after: "0.5s"
+        react: "pray"
+        target: bob_price
+
+      - character: alice
+        after: "1s"
+        typing: 0.8
+        text: "You're a lifesaver, thank you so much"
+
+      - character: bob
+        after: "4s"
+        typing: 0.6
+        text: "name for the cup"
+
+      - character: alice
+        after: "1s"
+        typing: 0.4
+        text: "Alice"
+
+      - character: bob
+        after: "1.5s"
+        typing: 0.3
+        text: "got it"
