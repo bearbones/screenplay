@@ -275,3 +275,16 @@ async def test_example_screenplay_end_to_end_with_fake_clock():
     assert reactions[0][4] == "heart"
     assert reactions[1][3] == msg_ids_by_text["that'll be six fifty"]
     assert reactions[1][4] == "pray"
+
+
+@pytest.mark.asyncio
+async def test_dispatch_time_counts_toward_next_deadline(channel):
+    clock = _FakeClock()
+    bridge = _TimedBridge(clock, dispatch_cost=0.25)
+    events = [
+        ShowTypingEvent(fire_at=0.0, character="a", channel=channel, duration_s=1.0),
+        SendMessageEvent(fire_at=1.0, character="a", channel=channel, text="hi"),
+    ]
+    await _run_with_fake_clock(Scheduler(bridge), events, clock)
+
+    assert [t for t, _ in bridge.timed_calls] == [0.0, 1.0]
