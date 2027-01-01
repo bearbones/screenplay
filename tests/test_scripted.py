@@ -3,11 +3,12 @@
 import math
 import random
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 
 from screenplay.engine.scripted import resolve_scene
-from screenplay.model.events import AddReactionEvent, SendMessageEvent, ShowTypingEvent
+from screenplay.model.events import AddReactionEvent, ChannelRef, SendMessageEvent, ShowTypingEvent
 from screenplay.model.script import Beat, Scene, Timing
 from tests.helpers import RecordingBridge
 
@@ -234,3 +235,17 @@ async def test_seeded_random_scenes_resolve_exact_events(bridge):
                 assert isinstance(evt, AddReactionEvent)
                 assert evt.target_message_id == exp[6]
                 assert evt.emoji == exp[7]
+
+
+@pytest.mark.asyncio
+async def test_thread_uses_resolved_channel_id(bridge):
+    scene = Scene(
+        name="test",
+        channel="#chat",
+        beats=[Beat(character="a", timing=Timing(timedelta(0)), thread="t1", text="hi")],
+    )
+    with patch.object(bridge, "resolve_channel", return_value=ChannelRef("room42")) as resolve:
+        events = await resolve_scene(scene, bridge)
+
+    resolve.assert_awaited_once_with("#chat")
+    assert events[0].channel == ChannelRef(channel_id="room42", thread_id="t1")
