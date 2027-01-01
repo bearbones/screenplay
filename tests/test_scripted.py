@@ -291,3 +291,11 @@ def test_play_selects_only_the_named_scene(play_script):
     assert result.exit_code == 0, result.output
     assert "alice: hello" in result.output
     assert "alice: goodbye" not in result.output
+
+
+def test_play_missing_scene_exits_with_error(play_script):
+    result = CliRunner().invoke(main, ["play", str(play_script), "-s", "missing"])
+
+    assert result.exit_code == 1
+    assert "Scene 'missing' not found" in result.output
+    assert "morning" in result.output
