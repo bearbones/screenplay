@@ -283,3 +283,11 @@ def test_play_defaults_to_scripted_scenes_in_order(play_script):
     first = result.output.index("#chat | alice: hello")
     second = result.output.index("#chat | alice: goodbye")
     assert setup < first < second
+
+
+def test_play_selects_only_the_named_scene(play_script):
+    result = CliRunner().invoke(main, ["play", str(play_script), "--scene", "morning"])
+
+    assert result.exit_code == 0, result.output
+    assert "alice: hello" in result.output
+    assert "alice: goodbye" not in result.output
