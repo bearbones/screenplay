@@ -288,3 +288,16 @@ async def test_dispatch_time_counts_toward_next_deadline(channel):
     await _run_with_fake_clock(Scheduler(bridge), events, clock)
 
     assert [t for t, _ in bridge.timed_calls] == [0.0, 1.0]
+
+
+@pytest.mark.asyncio
+async def test_cancel_during_bridge_call_stops_playback(bridge, channel):
+    events = [
+        ShowTypingEvent(fire_at=0.0, character="a", channel=channel, duration_s=1.0),
+        SendMessageEvent(fire_at=0.0, character="b", channel=channel, text="next"),
+    ]
+    with patch.object(bridge, "show_typing", side_effect=asyncio.CancelledError):
+        with pytest.raises(asyncio.CancelledError):
+            await Scheduler(bridge).run(events)
+
+    assert bridge.calls == []
