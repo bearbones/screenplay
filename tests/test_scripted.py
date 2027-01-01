@@ -1,5 +1,7 @@
 """Tests for the scripted engine (beat -> event resolution)."""
 
+import math
+import random
 from datetime import timedelta
 
 import pytest
@@ -138,3 +140,97 @@ async def test_no_channel_raises(bridge):
     )
     with pytest.raises(ValueError, match="no channel"):
         await resolve_scene(scene, bridge)
+
+
+@pytest.mark.asyncio
+async def test_seeded_random_scenes_resolve_exact_events(bridge):
+    rng = random.Random(20270102)
+    for trial in range(100):
+        beats: list[Beat] = []
+        expected: list[tuple] = []
+        current_time = 0.0
+        for i in range(rng.randint(0, 15)):
+            relative = rng.choice([True, False])
+            offset_s = round(rng.uniform(0, 10), 2)
+            offset = timedelta(seconds=offset_s)
+            fire_at = (current_time + offset_s) if relative else offset_s
+            char = rng.choice(["alice", "bob", "carol"])
+            ch_override = rng.choice([None, "#side"])
+            thread = rng.choice([None, "t1"])
+            eff_ch = ch_override or "#main"
+            kind = rng.choice(["text", "react", "typing_duration"])
+
+            if kind == "text":
+                typing = round(rng.uniform(0, 3), 2) if rng.random() < 0.5 else None
+                label = f"lbl_{i}" if rng.random() < 0.4 else None
+                beats.append(
+                    Beat(
+                        character=char,
+                        timing=Timing(offset, relative=relative),
+                        channel=ch_override,
+                        thread=thread,
+                        text=f"m{i}",
+                        typing=typing,
+                        label=label,
+                    )
+                )
+                if typing is not None:
+                    expected.append(("typing", fire_at, i, char, eff_ch, thread, typing))
+                    msg_time = fire_at + typing
+                else:
+                    msg_time = fire_at
+                expected.append(("msg", msg_time, i, char, eff_ch, thread, f"m{i}", label))
+                current_time = msg_time
+            elif kind == "react":
+                target = f"lbl_{rng.randint(0, i)}"
+                beats.append(
+                    Beat(
+                        character=char,
+                        timing=Timing(offset, relative=relative),
+                        channel=ch_override,
+                        thread=thread,
+                        reaction="heart",
+                        target=target,
+                    )
+                )
+                expected.append(("react", fire_at, i, char, eff_ch, thread, target, "heart"))
+                current_time = fire_at
+            else:
+                dur = round(rng.uniform(0, 3), 2)
+                beats.append(
+                    Beat(
+                        character=char,
+                        timing=Timing(offset, relative=relative),
+                        channel=ch_override,
+                        thread=thread,
+                        typing_duration=dur,
+                    )
+                )
+                expected.append(("typing", fire_at, i, char, eff_ch, thread, dur))
+                current_time = fire_at + dur
+
+        scene = Scene(name=f"s{trial}", channel="#main", beats=beats)
+        events = await resolve_scene(scene, bridge)
+
+        expected_sorted = sorted(expected, key=lambda item: item[1])
+        assert len(events) == len(expected_sorted)
+        for prev, curr in zip(events, events[1:]):
+            assert prev.fire_at <= curr.fire_at
+
+        for evt, exp in zip(events, expected_sorted):
+            assert math.isfinite(evt.fire_at) and evt.fire_at >= 0.0
+            assert evt.fire_at == pytest.approx(exp[1])
+            assert evt.character == exp[3]
+            assert evt.channel.channel_id == exp[4]
+            assert evt.channel.thread_id == exp[5]
+            if exp[0] == "typing":
+                assert isinstance(evt, ShowTypingEvent)
+                assert evt.duration_s == pytest.approx(exp[6])
+            elif exp[0] == "msg":
+                assert isinstance(evt, SendMessageEvent)
+                assert evt.text == exp[6]
+                assert getattr(evt, "_label", None) == exp[7]
+            else:
+                assert isinstance(evt, AddReactionEvent)
+                assert evt.target_message_id == exp[6]
+                assert evt.emoji == exp[7]
