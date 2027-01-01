@@ -6,7 +6,9 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from click.testing import CliRunner
 
+from screenplay.cli import main
 from screenplay.engine.scripted import resolve_scene
 from screenplay.model.events import AddReactionEvent, ChannelRef, SendMessageEvent, ShowTypingEvent
 from screenplay.model.script import Beat, Scene, Timing
@@ -249,3 +251,35 @@ async def test_thread_uses_resolved_channel_id(bridge):
 
     resolve.assert_awaited_once_with("#chat")
     assert events[0].channel == ChannelRef(channel_id="room42", thread_id="t1")
+
+
+@pytest.fixture
+def play_script(tmp_path):
+    script = tmp_path / "story.yaml"
+    script.write_text(
+        """\
+characters:
+  alice: {display_name: Alice}
+scenes:
+  - name: morning
+    channel: "#chat"
+    beats: [{character: alice, text: hello}]
+  - name: interlude
+    mode: improv
+  - name: morning_after
+    channel: "#chat"
+    beats: [{character: alice, text: goodbye}]
+"""
+    )
+    return script
+
+
+def test_play_defaults_to_scripted_scenes_in_order(play_script):
+    result = CliRunner().invoke(main, ["play", str(play_script)])
+
+    assert result.exit_code == 0, result.output
+    assert "interlude" not in result.output
+    setup = result.output.index("alice (Alice)")
+    first = result.output.index("#chat | alice: hello")
+    second = result.output.index("#chat | alice: goodbye")
+    assert setup < first < second
