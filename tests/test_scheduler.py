@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
+from screenplay.bridge.console import ConsoleBridge
 from screenplay.engine.scheduler import Scheduler
 from screenplay.engine.scripted import resolve_scene
 from screenplay.model.events import (
@@ -301,3 +302,17 @@ async def test_cancel_during_bridge_call_stops_playback(bridge, channel):
             await Scheduler(bridge).run(events)
 
     assert bridge.calls == []
+
+
+@pytest.mark.asyncio
+async def test_console_reaction_shows_thread_and_target(capsys):
+    event = AddReactionEvent(
+        fire_at=0.0,
+        character="alice",
+        channel=ChannelRef(channel_id="#chat", thread_id="t1"),
+        target_message_id="msg42",
+        emoji="heart",
+    )
+    await Scheduler(ConsoleBridge()).run([event])
+
+    assert "#chat/t1 | alice reacted :heart: to msg42" in capsys.readouterr().out
